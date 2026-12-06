@@ -1,0 +1,90 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="VibeKey icon">
+</p>
+
+<h1 align="center">VibeKey</h1>
+
+<p align="center">
+  Turn the button on your wireless mic into any keyboard shortcut — vibe code without touching the keyboard.
+  <br>
+  <b>English</b> · <a href="README.zh-CN.md">中文</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-dark.png" width="720" alt="VibeKey">
+</p>
+
+## Why
+
+Coding by voice is great until you have to reach for the keyboard to start dictation. Many wireless mic receivers (e.g. the DJI Mic receiver) have a button, but macOS only treats it as a media key — volume up, play/pause.
+
+VibeKey grabs that button and sends the shortcut you actually want instead: start your voice input method, toggle push-to-talk, submit a prompt, anything.
+
+## Features
+
+- **Learn any button** — click *Add Button*, press the button on your device, done.
+- **Any shortcut** — key combos (`⌃⌥Space`, `⌘↩`…) or a lone modifier such as **Right ⌥** or **fn**, which many dictation tools use.
+- **Tap or Hold** — *Tap* sends the shortcut once; *Hold* keeps the key down while you hold the button (push-to-talk).
+- **Replaces the original action** — the mapped button no longer changes your volume. Unmapped media buttons on the same device keep working.
+- **Stays out of the way** — no menu bar icon by default, launches at login, opens its window when you launch it again.
+
+<p align="center">
+  <img src="docs/screenshot-learning.png" width="45%" alt="Learning a button">
+  &nbsp;
+  <img src="docs/screenshot-light.png" width="45%" alt="Light mode">
+</p>
+
+## Install
+
+Requires macOS 14 or later.
+
+**Download:** grab `VibeKey.zip` from [Releases](../../releases), unzip, and move `VibeKey.app` to `/Applications`. The build is not notarized, so the first time either right-click → *Open*, or run:
+
+```bash
+xattr -cr /Applications/VibeKey.app
+```
+
+**Build from source:**
+
+```bash
+git clone https://github.com/Outblock/vibekey.git
+cd vibekey
+./build.sh --install    # builds, signs, copies to /Applications and launches
+```
+
+`build.sh` signs with the first *Apple Development* identity in your keychain (or ad-hoc if none). Set `SIGN_IDENTITY` to choose one. A stable signature keeps the permissions below across rebuilds.
+
+## Usage
+
+1. Open VibeKey and grant the two permissions it asks for:
+   - **Input Monitoring** — to read the button on your device
+   - **Accessibility** — to send the keyboard shortcut
+2. Click **Add Button**, then press the button on your mic receiver.
+3. Click **Set Shortcut** and press the keys you want (or a single modifier like Right ⌥).
+4. Choose **Tap** or **Hold**.
+
+To bring the window back later, launch VibeKey again from Spotlight or Launchpad.
+
+## How it works
+
+- Uses `IOHIDManager` to watch HID devices on the Consumer Control (media keys) and Telephony usage pages.
+- Devices with an active mapping are opened with `kIOHIDOptionsTypeSeizeDevice`, so macOS stops acting on their buttons; unmapped media keys are re-sent to the system.
+- Shortcuts are synthesized with `CGEvent`. Modifier-only shortcuts are posted as `flagsChanged` events, including the left/right device bits so apps can tell **Right ⌥** from Left ⌥.
+
+Troubleshooting log: `~/Library/Logs/VibeKey.log`.
+
+## Tested with
+
+- DJI Mic receiver (shows up as *Wireless Mic Rx*, reports its button as *Volume +*)
+
+Other receivers, presenters, and headsets that send media keys should work too. PRs and device reports welcome.
+
+## Credits
+
+Inspired by [VIBE FAST](https://github.com/fantasea-code/vibefast), the Windows tool that does the same with AutoHotkey.
+
+DJI is a trademark of its owner; this project is not affiliated with DJI.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,90 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="VibeKey 图标">
+</p>
+
+<h1 align="center">VibeKey</h1>
+
+<p align="center">
+  把无线麦克风上的按钮变成任意快捷键，vibe coding 不用碰键盘。
+  <br>
+  <a href="README.md">English</a> · <b>中文</b>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-dark.png" width="720" alt="VibeKey">
+</p>
+
+## 为什么做这个
+
+用语音写代码很爽，但每次开始说话前还得伸手去按键盘。很多无线麦克风接收器（比如大疆 DJI Mic 的接收器）上都有按钮，可 macOS 只把它当成媒体键：音量加、播放暂停。
+
+VibeKey 接管这个按钮，改成发送你真正想要的快捷键：唤起语音输入法、按住说话、提交 prompt，都可以。
+
+## 功能
+
+- **学习任意按钮**：点「Add Button」，按一下设备上的按钮就记住了。
+- **任意快捷键**：组合键（`⌃⌥Space`、`⌘↩`……），也可以是单独一个修饰键，比如很多语音输入法用的**右 ⌥** 或 **fn**。
+- **Tap / Hold 两种模式**：Tap 按一下发一次；Hold 按住按钮期间一直按住这个键（按住说话）。
+- **替换原来的功能**：映射过的按钮不会再调音量。同一设备上没映射的媒体键照常工作。
+- **不打扰**：默认不显示菜单栏图标，开机自启，再次打开 App 就会弹出设置窗口。
+
+<p align="center">
+  <img src="docs/screenshot-learning.png" width="45%" alt="学习按钮">
+  &nbsp;
+  <img src="docs/screenshot-light.png" width="45%" alt="浅色模式">
+</p>
+
+## 安装
+
+需要 macOS 14 或更新版本。
+
+**直接下载**：到 [Releases](../../releases) 下载 `VibeKey.zip`，解压后把 `VibeKey.app` 拖进「应用程序」。这个版本没有经过 Apple 公证，第一次打开时右键 →「打开」，或者运行：
+
+```bash
+xattr -cr /Applications/VibeKey.app
+```
+
+**从源码构建**：
+
+```bash
+git clone https://github.com/Outblock/vibekey.git
+cd vibekey
+./build.sh --install    # 编译、签名、复制到 /Applications 并启动
+```
+
+`build.sh` 默认用钥匙串里第一个 *Apple Development* 证书签名（没有就用 ad-hoc）。想指定证书，设置 `SIGN_IDENTITY`。签名固定不变，重新编译后就不用重新授权下面的权限。
+
+## 使用
+
+1. 打开 VibeKey，按提示授予两个权限：
+   - **输入监控**（Input Monitoring）：读取设备上的按钮
+   - **辅助功能**（Accessibility）：发送快捷键
+2. 点 **Add Button**，然后按一下麦克风接收器上的按钮。
+3. 点 **Set Shortcut**，按下想要的键（也可以只按一个修饰键，比如右 ⌥）。
+4. 选 **Tap** 或 **Hold**。
+
+之后想再打开设置窗口，从 Spotlight 或启动台再次打开 VibeKey 即可。
+
+## 原理
+
+- 用 `IOHIDManager` 监听 Consumer Control（媒体键）和 Telephony 两类 HID 设备。
+- 有映射的设备会以 `kIOHIDOptionsTypeSeizeDevice` 独占打开，系统就不会再响应它的按钮；没映射的媒体键会重新转发给系统。
+- 快捷键用 `CGEvent` 合成。单独修饰键以 `flagsChanged` 事件发送，并带上左右区分位，所以应用能分清**右 ⌥** 和左 ⌥。
+
+排查问题的日志：`~/Library/Logs/VibeKey.log`。
+
+## 已测试设备
+
+- 大疆 DJI Mic 接收器（系统里显示为 *Wireless Mic Rx*，按钮上报为 *Volume +*）
+
+其他发送媒体键的接收器、翻页笔、耳机理论上也能用。欢迎提 PR 或反馈设备情况。
+
+## 致谢
+
+灵感来自 [VIBE FAST](https://github.com/fantasea-code/vibefast)，一个用 AutoHotkey 实现同样功能的 Windows 工具。
+
+DJI 是其所有者的商标，本项目与大疆无关。
+
+## 许可证
+
+[MIT](LICENSE)
