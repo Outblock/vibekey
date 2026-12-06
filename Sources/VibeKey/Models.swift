@@ -67,8 +67,19 @@ extension Shortcut {
 }
 
 enum TriggerMode: String, Codable, CaseIterable {
-    case tap    // press button → tap shortcut once
-    case hold   // shortcut held down for as long as the button is held (push-to-talk)
+    case tap        // single press → tap shortcut once
+    case doubleTap  // two presses within 0.3 s
+    case longPress  // held for 0.5 s
+    case hold       // shortcut held down for as long as the button is held (push-to-talk)
+
+    var label: String {
+        switch self {
+        case .tap: "Tap"
+        case .doubleTap: "Double"
+        case .longPress: "Long"
+        case .hold: "Hold"
+        }
+    }
 }
 
 struct Mapping: Codable, Identifiable, Hashable {

@@ -66,6 +66,11 @@ final class HIDMonitor {
         }
     }
 
+    /// Reconnect every device, e.g. after Input Monitoring was granted.
+    func reopenAll() {
+        for d in devices { reopen(d, seize: d.seized) }
+    }
+
     // MARK: - Private
 
     private func added(_ ref: IOHIDDevice) {

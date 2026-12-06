@@ -24,7 +24,7 @@ VibeKey grabs that button and sends the shortcut you actually want instead: star
 
 - **Learn any button** — click *Add Button*, press the button on your device, done.
 - **Any shortcut** — key combos (`⌃⌥Space`, `⌘↩`…) or a lone modifier such as **Right ⌥** or **fn**, which many dictation tools use.
-- **Tap or Hold** — *Tap* sends the shortcut once; *Hold* keeps the key down while you hold the button (push-to-talk).
+- **Gestures** — one button, several shortcuts: *Tap*, *Double* tap, *Long* press (0.5 s), or *Hold*, which keeps the key down while you hold the button (push-to-talk). Add the same button again to give it another gesture.
 - **Replaces the original action** — the mapped button no longer changes your volume. Unmapped media buttons on the same device keep working.
 - **Stays out of the way** — no menu bar icon by default, launches at login, opens its window when you launch it again.
 
@@ -59,7 +59,7 @@ To package a DMG yourself: `./build.sh && scripts/make-dmg.sh` → `dist/VibeKey
    - **Accessibility** — to send the keyboard shortcut
 2. Click **Add Button**, then press the button on your mic receiver.
 3. Click **Set Shortcut** and press the keys you want (or a single modifier like Right ⌥).
-4. Choose **Tap** or **Hold**.
+4. Choose **Tap**, **Double**, **Long** or **Hold**. To put another gesture on the same button, click **Add Button** and press it again.
 
 To bring the window back later, launch VibeKey again from Spotlight or Launchpad.
 

@@ -153,13 +153,12 @@ struct MappingCard: View {
             Spacer(minLength: 8)
 
             Picker("", selection: $mapping.mode) {
-                Text("Tap").tag(TriggerMode.tap)
-                Text("Hold").tag(TriggerMode.hold)
+                ForEach(TriggerMode.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            .help("Tap: send once · Hold: keep the key down while the button is held")
+            .help("Tap · Double tap · Long press (0.5 s) · Hold: key stays down while the button is held")
 
             Toggle("", isOn: $mapping.enabled.animation(.snappy))
                 .labelsHidden()

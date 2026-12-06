@@ -59,16 +59,16 @@ final class AppModel {
         if learning {
             guard e.pressed else { return }
             learning = false
-            if let i = mappings.firstIndex(where: { $0.source.matches(e.source) }) {
-                lastPress = mappings[i].source
-            } else {
-                mappings.append(Mapping(source: e.source))
-            }
+            // A button can carry several gestures: give the new mapping the first unused one.
+            let used = Set(mappings.filter { $0.source.matches(e.source) }.map(\.mode))
+            let mode = [TriggerMode.tap, .doubleTap, .longPress].first { !used.contains($0) } ?? .tap
+            mappings.append(Mapping(source: e.source, mode: mode))
             return
         }
 
-        let active = enabled ? mappings.first { $0.enabled && $0.shortcut != nil && $0.source.matches(e.source) } : nil
-        guard let m = active, let s = m.shortcut else {
+        let active = enabled
+            ? mappings.filter { $0.enabled && $0.shortcut != nil && $0.source.matches(e.source) } : []
+        guard !active.isEmpty else {
             // Unmapped button on a seized device: hand its media action back to macOS.
             if enabled, isSeized(e.source), e.source.usagePage == 0x0C {
                 KeySender.passthroughConsumer(usage: e.source.usage, pressed: e.pressed)
@@ -77,18 +77,72 @@ final class AppModel {
             if !e.pressed { releaseHeld(for: e.source) }
             return
         }
+        recognize(e, active)
+    }
 
-        switch m.mode {
-        case .tap:
-            if e.pressed { KeySender.tap(s) }
-        case .hold:
-            if e.pressed {
-                held[m.id] = s
-                KeySender.down(s)
-            } else if let h = held.removeValue(forKey: m.id) {
-                KeySender.up(h)
+    // MARK: - Gestures
+
+    /// Per-button recognizer state.
+    private struct GestureState {
+        var taps = 0
+        var longFired = false
+        var tapTimer: DispatchWorkItem?
+        var longTimer: DispatchWorkItem?
+    }
+    private var gestures: [String: GestureState] = [:]
+    static let doubleTapWindow = 0.3   // seconds to wait for a second press
+    static let longPressDelay = 0.5
+
+    private func recognize(_ e: ButtonEvent, _ active: [Mapping]) {
+        func mapping(_ mode: TriggerMode) -> Mapping? { active.first { $0.mode == mode } }
+        let key = "\(e.source.vendorID):\(e.source.productID):\(e.source.usagePage):\(e.source.usage)"
+
+        // Hold sends the key down/up immediately, so it owns the button.
+        if let m = mapping(.hold), let s = m.shortcut {
+            if e.pressed { held[m.id] = s; KeySender.down(s) }
+            else if let h = held.removeValue(forKey: m.id) { KeySender.up(h) }
+            return
+        }
+
+        var st = gestures[key] ?? GestureState()
+        if e.pressed {
+            st.tapTimer?.cancel(); st.tapTimer = nil
+            st.longFired = false
+            if let m = mapping(.longPress), let s = m.shortcut {
+                let work = DispatchWorkItem { [weak self] in
+                    self?.gestures[key]?.longFired = true
+                    self?.gestures[key]?.taps = 0
+                    Log.write("gesture longPress")
+                    KeySender.tap(s)
+                }
+                st.longTimer = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.longPressDelay, execute: work)
+            }
+        } else {
+            st.longTimer?.cancel(); st.longTimer = nil
+            if st.longFired { st = GestureState(); gestures[key] = st; return }
+            st.taps += 1
+            let single = mapping(.tap)?.shortcut
+            if let double = mapping(.doubleTap)?.shortcut {
+                if st.taps >= 2 {
+                    Log.write("gesture doubleTap")
+                    KeySender.tap(double)
+                    st = GestureState()
+                } else {
+                    // Wait to see whether a second press follows.
+                    let work = DispatchWorkItem { [weak self] in
+                        self?.gestures[key] = GestureState()
+                        if let single { Log.write("gesture tap"); KeySender.tap(single) }
+                    }
+                    st.tapTimer = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.doubleTapWindow, execute: work)
+                }
+            } else {
+                st = GestureState()
+                if let single { Log.write("gesture tap"); KeySender.tap(single) }
             }
         }
+        gestures[key] = st
     }
 
     private func releaseHeld(for src: ButtonSource) {
@@ -118,7 +172,10 @@ final class AppModel {
         let ax = AXIsProcessTrusted()
         let im = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
         if ax != hasAccessibility { hasAccessibility = ax }
-        if im != hasInputMonitoring { hasInputMonitoring = im }
+        if im != hasInputMonitoring {
+            hasInputMonitoring = im
+            if im { hid.reopenAll(); updateSeize() }   // devices opened before the grant get no input
+        }
     }
 
     private func save() {
