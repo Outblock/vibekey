@@ -10,8 +10,11 @@ mkdir -p "$APP/Contents/MacOS"
 cp .build/release/VibeKey "$APP/Contents/MacOS/VibeKey"
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources" && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -v REVOKED | grep 'Apple Development' | head -1 | awk '{print $2}')}"
-codesign --force --options runtime --sign "${IDENTITY:--}" "$APP"
+# Prefer Developer ID (needed for notarization), then Apple Development, else ad-hoc.
+pick() { security find-identity -v -p codesigning | grep "$1" | head -1 | awk '{print $2}'; }
+IDENTITY="${SIGN_IDENTITY:-$(pick 'Developer ID Application')}"
+IDENTITY="${IDENTITY:-$(pick 'Apple Development')}"
+codesign --force --options runtime --timestamp --sign "${IDENTITY:--}" "$APP"
 echo "Built $APP"
 
 # ./build.sh --install  → replace /Applications/VibeKey.app and relaunch it

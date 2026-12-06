@@ -38,11 +38,7 @@ VibeKey grabs that button and sends the shortcut you actually want instead: star
 
 Requires macOS 14 or later.
 
-**Download:** grab `VibeKey.dmg` from [Releases](../../releases), open it, and drag VibeKey into Applications. The build is not notarized, so the first time either right-click → *Open*, or run:
-
-```bash
-xattr -cr /Applications/VibeKey.app
-```
+**Download:** grab `VibeKey.dmg` from [Releases](../../releases), open it, and drag VibeKey into Applications. The app is signed with Developer ID and notarized by Apple.
 
 **Build from source:**
 
@@ -52,9 +48,9 @@ cd vibekey
 ./build.sh --install    # builds, signs, copies to /Applications and launches
 ```
 
-To package a DMG yourself: `./build.sh && scripts/make-dmg.sh` → `dist/VibeKey.dmg`.
+To package a DMG yourself: `./build.sh && scripts/make-dmg.sh` → `dist/VibeKey.dmg`. Set `NOTARY_KEY`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` (an App Store Connect API key) to notarize it too.
 
-`build.sh` signs with the first *Apple Development* identity in your keychain (or ad-hoc if none). Set `SIGN_IDENTITY` to choose one. A stable signature keeps the permissions below across rebuilds.
+`build.sh` signs with the first *Developer ID Application* identity in your keychain, then *Apple Development*, else ad-hoc. Set `SIGN_IDENTITY` to choose one. A stable signature keeps the permissions below across rebuilds.
 
 ## Usage
 

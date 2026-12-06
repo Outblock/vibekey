@@ -38,11 +38,7 @@ VibeKey 接管这个按钮，改成发送你真正想要的快捷键：唤起语
 
 需要 macOS 14 或更新版本。
 
-**直接下载**：到 [Releases](../../releases) 下载 `VibeKey.dmg`，打开后把 VibeKey 拖进「应用程序」。这个版本没有经过 Apple 公证，第一次打开时右键 →「打开」，或者运行：
-
-```bash
-xattr -cr /Applications/VibeKey.app
-```
+**直接下载**：到 [Releases](../../releases) 下载 `VibeKey.dmg`，打开后把 VibeKey 拖进「应用程序」。App 使用 Developer ID 签名，并已通过 Apple 公证。
 
 **从源码构建**：
 
@@ -52,9 +48,9 @@ cd vibekey
 ./build.sh --install    # 编译、签名、复制到 /Applications 并启动
 ```
 
-自己打 DMG 包：`./build.sh && scripts/make-dmg.sh`，生成 `dist/VibeKey.dmg`。
+自己打 DMG 包：`./build.sh && scripts/make-dmg.sh`，生成 `dist/VibeKey.dmg`。设置 `NOTARY_KEY`、`NOTARY_KEY_ID`、`NOTARY_ISSUER`（App Store Connect API key）会顺便完成公证。
 
-`build.sh` 默认用钥匙串里第一个 *Apple Development* 证书签名（没有就用 ad-hoc）。想指定证书，设置 `SIGN_IDENTITY`。签名固定不变，重新编译后就不用重新授权下面的权限。
+`build.sh` 优先用钥匙串里的 *Developer ID Application* 证书签名，其次 *Apple Development*，都没有就用 ad-hoc。想指定证书，设置 `SIGN_IDENTITY`。签名固定不变，重新编译后就不用重新授权下面的权限。
 
 ## 使用
 

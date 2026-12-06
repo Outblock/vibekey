@@ -48,6 +48,15 @@ sync
 hdiutil detach "$DEV" -quiet
 rm -f "$DMG"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
-IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | grep -v REVOKED | grep 'Apple Development' | head -1 | awk '{print $2}')}"
-[ -n "$IDENTITY" ] && codesign --sign "$IDENTITY" "$DMG"
+pick() { security find-identity -v -p codesigning | grep "$1" | head -1 | awk '{print $2}'; }
+IDENTITY="${SIGN_IDENTITY:-$(pick 'Developer ID Application')}"
+IDENTITY="${IDENTITY:-$(pick 'Apple Development')}"
+[ -n "$IDENTITY" ] && codesign --timestamp --sign "$IDENTITY" "$DMG"
+
+# Notarize + staple when App Store Connect API credentials are given:
+#   NOTARY_KEY=/path/AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER=<uuid> scripts/make-dmg.sh
+if [ -n "${NOTARY_KEY:-}" ]; then
+  xcrun notarytool submit "$DMG" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
+  xcrun stapler staple "$DMG"
+fi
 echo "Built $DMG"
