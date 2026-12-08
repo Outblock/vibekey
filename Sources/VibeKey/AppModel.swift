@@ -10,7 +10,8 @@ final class AppModel {
     var enabled = UserDefaults.standard.object(forKey: "enabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(enabled, forKey: "enabled"); updateSeize() }
     }
-    var learning = false
+    var learning = false { didSet { pendingModifier = nil } }
+    private var pendingModifier: ButtonSource?
     var deviceNames: [String] = []
     var lastPress: ButtonSource?          // flashes the matching row in the UI
     var hasAccessibility = AXIsProcessTrusted()
@@ -47,17 +48,29 @@ final class AppModel {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
     }
 
-    func delete(_ m: Mapping) { mappings.removeAll { $0.id == m.id } }
+    func delete(_ m: Mapping) {
+        if let h = held.removeValue(forKey: m.id) { KeySender.up(h) }
+        mappings.removeAll { $0.id == m.id }
+    }
 
     // MARK: - Events
 
     private func handle(_ e: ButtonEvent) {
-        Log.write("button \(e.source.buttonName) pressed=\(e.pressed) enabled=\(enabled) learning=\(learning)")
+        // Don't log ordinary typing on external keyboards: only learning and mapped buttons.
+        if learning || mappings.contains(where: { $0.source.matches(e.source) }) {
+            Log.write("button \(e.source.buttonName) pressed=\(e.pressed) enabled=\(enabled) learning=\(learning)")
+        }
         if e.pressed { lastPress = e.source }
         else if lastPress?.matches(e.source) == true { lastPress = nil }
 
         if learning {
-            guard e.pressed else { return }
+            // A key combo (e.g. ⌃⌥⌘J from a keypad) arrives modifiers first: learn the key, not ⌃.
+            let isModifier = e.source.usagePage == 0x07 && (0xE0...0xE7).contains(e.source.usage)
+            if isModifier {
+                if e.pressed { pendingModifier = e.source; return }
+                guard pendingModifier?.matches(e.source) == true else { return }   // a key came in between
+            } else if !e.pressed { return }
+            pendingModifier = nil
             learning = false
             // A button can carry several gestures: give the new mapping the first unused one.
             let used = Set(mappings.filter { $0.source.matches(e.source) }.map(\.mode))
@@ -96,6 +109,15 @@ final class AppModel {
     private func recognize(_ e: ButtonEvent, _ active: [Mapping]) {
         func mapping(_ mode: TriggerMode) -> Mapping? { active.first { $0.mode == mode } }
         let key = "\(e.source.vendorID):\(e.source.productID):\(e.source.usagePage):\(e.source.usage)"
+
+        // Toggle: latch the shortcut down on one press, release on the next. For buttons that
+        // only send short taps (e.g. Free3), this gives push-to-talk apps a held key.
+        if let m = mapping(.toggle), let s = m.shortcut {
+            guard e.pressed else { return }
+            if let h = held.removeValue(forKey: m.id) { Log.write("gesture toggle off"); KeySender.up(h) }
+            else { Log.write("gesture toggle on"); held[m.id] = s; KeySender.down(s) }
+            return
+        }
 
         // Hold sends the key down/up immediately, so it owns the button.
         if let m = mapping(.hold), let s = m.shortcut {

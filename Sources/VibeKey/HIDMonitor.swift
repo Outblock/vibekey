@@ -19,6 +19,7 @@ final class HIDMonitor {
         let registryID: UInt64
         var seized = false
         var opened = false
+        var seizeRefused = false     // macOS refused exclusive access (keyboards)
         var pressed: Set<Int> = []   // (page << 16 | usage) currently down
 
         init(ref: IOHIDDevice) {
@@ -45,6 +46,9 @@ final class HIDMonitor {
         let matching: [[String: Any]] = [
             [kIOHIDDeviceUsagePageKey: 0x0C],   // Consumer Control (media keys)
             [kIOHIDDeviceUsagePageKey: 0x0B],   // Telephony (headset hook buttons)
+            // Keypads, page turners and macro pads that present as keyboards (e.g. Free3).
+            // The Mac's own keyboard is skipped (Built-In); others are only seized once mapped.
+            [kIOHIDDeviceUsagePageKey: 0x01, kIOHIDDeviceUsageKey: 0x06],
         ]
         IOHIDManagerSetDeviceMatchingMultiple(manager, matching as CFArray)
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -62,7 +66,7 @@ final class HIDMonitor {
     func setSeized(_ wanted: Set<[Int]>) {
         for d in devices {
             let want = wanted.contains([d.vendorID, d.productID])
-            if want != d.seized { reopen(d, seize: want) }
+            if want != d.seized && !(want && d.seizeRefused) { reopen(d, seize: want) }
         }
     }
 
@@ -98,8 +102,18 @@ final class HIDMonitor {
     private func reopen(_ d: Device, seize: Bool) {
         if d.opened { IOHIDDeviceClose(d.ref, IOOptionBits(kIOHIDOptionsTypeNone)) }
         let opts = IOOptionBits(seize ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone)
-        let r = IOHIDDeviceOpen(d.ref, opts)
-        d.opened = r == kIOReturnSuccess
+        var r = IOHIDDeviceOpen(d.ref, opts)
+        if seize && r != kIOReturnSuccess {
+            // macOS won't let apps seize keyboards (kIOReturnNotPrivileged): listen without seizing
+            // rather than leave the device closed and deaf.
+            Log.write("open \(d.name) seize refused 0x\(String(UInt32(bitPattern: r), radix: 16)), listening only")
+            r = IOHIDDeviceOpen(d.ref, IOOptionBits(kIOHIDOptionsTypeNone))
+            d.opened = r == kIOReturnSuccess
+            d.seized = false
+            d.seizeRefused = true
+        } else {
+            d.opened = r == kIOReturnSuccess
+        }
         d.seized = seize && d.opened
         Log.write("open \(d.name) seize=\(seize) result=0x\(String(UInt32(bitPattern: r), radix: 16))")
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -113,7 +127,16 @@ final class HIDMonitor {
         let element = IOHIDValueGetElement(value)
         let page = Int(IOHIDElementGetUsagePage(element))
         let usage = Int(IOHIDElementGetUsage(element))
+        if UserDefaults.standard.bool(forKey: "rawLog") {
+            Log.write(String(format: "raw page=0x%X usage=0x%X len=%d value=%ld", page, usage,
+                             IOHIDValueGetLength(value), IOHIDValueGetIntegerValue(value)))
+        }
         guard page != 0, usage != 0, usage < 0xFFFF, IOHIDValueGetLength(value) <= 4 else { return }
+        // Skip pointer axes and fake touch/digitizer data some keypads (e.g. Free3) report,
+        // and keyboard error codes (ErrorRollOver etc).
+        if page == 0x01 && usage < 0x80 { return }
+        if page == 0x0D { return }
+        if page == 0x07 && usage < 0x04 { return }
         let device = IOHIDElementGetDevice(element)
         var id: UInt64 = 0
         IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(device), &id)

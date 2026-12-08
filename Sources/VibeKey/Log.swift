@@ -6,7 +6,7 @@ enum Log {
         .appendingPathComponent("Library/Logs/VibeKey.log")
 
     static func write(_ msg: String) {
-        let line = "\(Date().formatted(.iso8601)) \(msg)\n"
+        let line = "\(Date().formatted(.iso8601.time(includingFractionalSeconds: true))) \(msg)\n"
         if let h = try? FileHandle(forWritingTo: url) {
             h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close()
         } else {

@@ -16,6 +16,8 @@ struct ButtonSource: Codable, Hashable {
 
     var buttonName: String {
         if usagePage == 0x0C, let name = consumerUsageNames[usage] { return name }
+        if usagePage == 0x07, let name = hidKeyName(usage) { return name }
+        if usagePage == 0x09 { return "Mouse \(usage)" }
         return String(format: "0x%02X:0x%02X", usagePage, usage)
     }
 }
@@ -71,6 +73,7 @@ enum TriggerMode: String, Codable, CaseIterable {
     case doubleTap  // two presses within 0.3 s
     case longPress  // held for 0.5 s
     case hold       // shortcut held down for as long as the button is held (push-to-talk)
+    case toggle     // first press holds the shortcut down, next press releases it
 
     var label: String {
         switch self {
@@ -78,6 +81,7 @@ enum TriggerMode: String, Codable, CaseIterable {
         case .doubleTap: "Double"
         case .longPress: "Long"
         case .hold: "Hold"
+        case .toggle: "Toggle"
         }
     }
 }
@@ -122,4 +126,25 @@ func keyName(_ code: UInt16) -> String {
         64: "F17", 79: "F18", 80: "F19", 90: "F20",
     ]
     return names[code] ?? "Key \(code)"
+}
+
+/// Names for HID Keyboard page (0x07) usages.
+func hidKeyName(_ u: Int) -> String? {
+    switch u {
+    case 0x04...0x1D: return String(UnicodeScalar(UInt8(0x41 + u - 0x04)))
+    case 0x1E...0x26: return String(u - 0x1D)
+    case 0x27: return "0"
+    case 0x3A...0x45: return "F\(u - 0x39)"
+    case 0x68...0x73: return "F\(u - 0x68 + 13)"
+    default: break
+    }
+    let names: [Int: String] = [
+        0x28: "Return", 0x29: "Esc", 0x2A: "Delete", 0x2B: "Tab", 0x2C: "Space", 0x2D: "-", 0x2E: "=",
+        0x2F: "[", 0x30: "]", 0x31: "\\", 0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/",
+        0x49: "Insert", 0x4A: "Home", 0x4B: "Page Up", 0x4C: "Forward Delete", 0x4D: "End", 0x4E: "Page Down",
+        0x4F: "→", 0x50: "←", 0x51: "↓", 0x52: "↑", 0x65: "Menu",
+        0xE0: "Left ⌃", 0xE1: "Left ⇧", 0xE2: "Left ⌥", 0xE3: "Left ⌘",
+        0xE4: "Right ⌃", 0xE5: "Right ⇧", 0xE6: "Right ⌥", 0xE7: "Right ⌘",
+    ]
+    return names[u]
 }

@@ -158,7 +158,7 @@ struct MappingCard: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            .help("Tap · Double tap · Long press (0.5 s) · Hold: key stays down while the button is held")
+            .help("Tap · Double tap · Long press (0.5 s) · Hold: key stays down while the button is held · Toggle: one press holds the key down, the next releases it")
 
             Toggle("", isOn: $mapping.enabled.animation(.snappy))
                 .labelsHidden()
